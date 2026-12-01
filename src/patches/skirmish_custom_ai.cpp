@@ -5,8 +5,6 @@
 #include <dk2/MyPlayerConfig.h>
 #include <dk2/components/CFrontEndComponent.h>
 #include <dk2/entities/CPlayer.h>
-#include <dk2/CWorld.h>
-#include <dk2/world/CMap.h>
 #include <dk2/gui/CWindow.h>
 #include <dk2/button/CButton.h>
 #include <dk2/text/textmap/MyMbStringList.h>
@@ -26,13 +24,6 @@ flame_config::define_flame_option<bool> o_custom_ai(
         true
 );
 
-flame_config::define_flame_option<bool> o_ai_whole_map_area(
-        "flame:skirmish-ai-whole-map-build-area", flame_config::OG_Config,
-        "Skirmish/multiplayer AI keepers without a build area from the map\n"
-        "(the usual case on skirmish maps) get the whole map as build area.\n",
-        true
-);
-
 namespace {
 
     constexpr uint32_t BASE_AI_TYPE = 0;  // Mistrz / Master Keeper
@@ -49,6 +40,7 @@ namespace {
         uint8_t waitBeforeAttackingAgain = 75;  // 90
         uint8_t bARetreatHealth = 20;        // 10
         uint8_t imprisonPercentage = 15;     // 5
+        uint16_t mineGoldUntil = 30000;      // 9000: imps are sent to mine only while gold < this
     } g_custom;
 
     // button f34 values written by the original handlers for the new AI type
@@ -114,23 +106,6 @@ namespace {
         return 0;
     }
 
-    // MyComputerPlayer+0x12 = build area (minX, minY, maxX, maxY), loaded only from the map's
-    // computer player data (init_4F8750). Skirmish maps don't mark keepers as AI, so skirmish bots
-    // start with an empty area. Option: give them the whole map instead.
-    void ensureBuildArea(dk2::MyComputerPlayer *cp) {
-        if (!*o_ai_whole_map_area) return;
-        int32_t *area = &at<int32_t>(cp, 0x12);
-        if (area[0] != 0 || area[1] != 0 || area[2] != 0 || area[3] != 0) return;
-        if (dk2::g_CWorld_ptr == nullptr) return;
-        int w = dk2::g_CWorld_ptr->cmap.width;
-        int h = dk2::g_CWorld_ptr->cmap.height;
-        if (w <= 0 || h <= 0) return;
-        area[0] = 0;
-        area[1] = 0;
-        area[2] = w - 1;
-        area[3] = h - 1;
-    }
-
     void applyCustomValues(dk2::MyComputerPlayer *cp) {
         // offsets verified against MyComputerPlayer::setAiLevel (004F8C60)
         at<uint8_t>(cp, 0x4C1) = g_custom.maximumImps;
@@ -139,6 +114,7 @@ namespace {
         at<uint8_t>(cp, 0x4EE) = g_custom.waitBeforeAttackingAgain;
         at<uint8_t>(cp, 0x4C4) = g_custom.bARetreatHealth;
         at<uint8_t>(cp, 0x4C3) = g_custom.imprisonPercentage;
+        at<uint16_t>(cp, 0x4AF) = g_custom.mineGoldUntil;  // tendancyMoney
     }
 
 }
@@ -170,11 +146,10 @@ int dk2::CPlayer::setAiLevel(int aiType) {
     if (cp == nullptr) return 0;
     bool custom = aiType == (int) patch::skirmish_custom_ai::GAME_ID;
     cp->setAiLevel(custom ? (int) BASE_AI_TYPE : aiType);
-    ensureBuildArea(cp);
-    patch::ai_debug_log::onAiLevelSet(cp, aiType);
     if (custom) {
         applyCustomValues(cp);
         patch::log::dbg("(custom ai) Arcymistrz applied");
     }
+    patch::ai_debug_log::onAiLevelSet(cp, aiType);
     return 1;
 }

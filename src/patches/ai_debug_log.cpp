@@ -1,6 +1,7 @@
 // Diagnostic log of skirmish AI state, written to flame\ai_debug.log in the game folder.
 #include <dk2/MyComputerPlayer.h>
 #include <dk2/entities/CPlayer.h>
+#include <dk2/entities/player/MyTaskStack.h>
 #include <dk2/CWorld.h>
 #include <dk2_globals.h>
 #include <patches/ai_debug_log.h>
@@ -79,8 +80,10 @@ void patch::ai_debug_log::onTick(dk2::MyComputerPlayer *cp) {
         uint8_t *g = &at<uint8_t>(cp, 0x2E + i * 8);
         fprintf(f, "(%u,%u,%d)", *(uint16_t *) g, *(uint16_t *) (g + 2), *(int32_t *) (g + 4));
     }
-    fprintf(f, " buildArea=(%d,%d,%d,%d) status=%d\n",
-            at<int32_t>(cp, 0x12), at<int32_t>(cp, 0x16), at<int32_t>(cp, 0x1A), at<int32_t>(cp, 0x1E),
+    fprintf(f, " digTasks=%d mineUntil=%u maxImps=%u tilesPerImp=%u sup=%u wait=%u status=%d\n",
+            pl->taskStack ? (int) pl->taskStack->numberInTaskList[2] : -1,
+            at<uint16_t>(cp, 0x4AF), at<uint8_t>(cp, 0x4C1), at<uint8_t>(cp, 0x4C2),
+            at<uint16_t>(cp, 0x4DA), at<uint8_t>(cp, 0x4EE),
             at<int32_t>(cplayer, 0x19A));
     fflush(f);
 }
