@@ -170,6 +170,7 @@ add_library(${TARGET} SHARED
         patches/show_wireframe.cpp
         patches/alternative_resources.cpp
         patches/preselected_map.cpp
+        patches/skirmish_player_color.cpp
 
         patches/opengl/visual_value.cpp
 

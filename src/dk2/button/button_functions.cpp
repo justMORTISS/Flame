@@ -13,6 +13,7 @@
 #include "dk2_functions.h"
 #include "dk2_globals.h"
 #include "patches/logging.h"
+#include "patches/skirmish_player_color.h"
 #include "weanetr_dll/MLDPlay.h"
 
 
@@ -700,6 +701,7 @@ int __cdecl dk2::CButton_handleLeftClick_changeMenu(uint32_t idx, int command, C
             } else {
                 g_flags_74034C |= 0xC00;
             }
+            int myPlayerId = patch::skirmish_player_color::applyBeforeSkirmishStart(comp);
             int v56_playerIdx = comp->playerIdx11;
             int v57_left = 7;
             do {
@@ -717,7 +719,7 @@ int __cdecl dk2::CButton_handleLeftClick_changeMenu(uint32_t idx, int command, C
             } while (v57_left);
             MyResources_instance.gameCfg._aiPlayercount = g__aiPlayersCount;
             MyResources_instance.gameCfg.useFe_playMode = 2;
-            MyResources_instance.gameCfg.useFe_unkTy = 3;
+            MyResources_instance.gameCfg.useFe_unkTy = myPlayerId;
             wcsncpy(MyResources_instance.gameCfg.levelName, comp->mapName, 0x40u);
             MyResources_instance.gameCfg.levelName[63] = 0;
             MyResources_instance.gameCfg.hasSaveFile = 0;
