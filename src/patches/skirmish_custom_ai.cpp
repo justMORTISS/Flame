@@ -5,8 +5,6 @@
 #include <dk2/MyPlayerConfig.h>
 #include <dk2/components/CFrontEndComponent.h>
 #include <dk2/entities/CPlayer.h>
-#include <dk2/CWorld.h>
-#include <dk2/world/CMap.h>
 #include <dk2/gui/CWindow.h>
 #include <dk2/button/CButton.h>
 #include <dk2/text/textmap/MyMbStringList.h>
@@ -37,8 +35,8 @@ namespace {
     struct CustomAiValues {
         uint8_t maximumImps = 30;            // 20
         uint8_t tilesPerImpRatio = 12;       // 15
-        uint16_t bAThreatSuperiority = 105;  // 125
-        uint8_t waitBeforeAttackingAgain = 45;  // 90
+        uint16_t bAThreatSuperiority = 120;  // 125
+        uint8_t waitBeforeAttackingAgain = 75;  // 90
         uint8_t bARetreatHealth = 20;        // 10
         uint8_t imprisonPercentage = 15;     // 5
     } g_custom;
@@ -106,24 +104,6 @@ namespace {
         return 0;
     }
 
-    // MyComputerPlayer+0x12 = build area (minX, minY, maxX, maxY). It is filled only from the map's
-    // computer player data (init_4F8750), which maps provide for AI keepers but not for the red
-    // keeper (always human in vanilla). A red AI (skirmish player slot swap) would get an empty
-    // area and stop building after the first rooms, so give it the whole map.
-    void ensureBuildArea(dk2::MyComputerPlayer *cp) {
-        int32_t *area = &at<int32_t>(cp, 0x12);
-        if (area[0] != 0 || area[1] != 0 || area[2] != 0 || area[3] != 0) return;
-        if (dk2::g_CWorld_ptr == nullptr) return;
-        int w = dk2::g_CWorld_ptr->cmap.width;
-        int h = dk2::g_CWorld_ptr->cmap.height;
-        if (w <= 0 || h <= 0) return;
-        area[0] = 0;
-        area[1] = 0;
-        area[2] = w - 1;
-        area[3] = h - 1;
-        patch::log::dbg("(custom ai) empty AI build area set to whole map %dx%d", w, h);
-    }
-
     void applyCustomValues(dk2::MyComputerPlayer *cp) {
         // offsets verified against MyComputerPlayer::setAiLevel (004F8C60)
         at<uint8_t>(cp, 0x4C1) = g_custom.maximumImps;
@@ -163,7 +143,6 @@ int dk2::CPlayer::setAiLevel(int aiType) {
     if (cp == nullptr) return 0;
     bool custom = aiType == (int) patch::skirmish_custom_ai::GAME_ID;
     cp->setAiLevel(custom ? (int) BASE_AI_TYPE : aiType);
-    ensureBuildArea(cp);
     if (custom) {
         applyCustomValues(cp);
         patch::log::dbg("(custom ai) Arcymistrz applied");
