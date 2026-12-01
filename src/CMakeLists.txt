@@ -172,6 +172,7 @@ add_library(${TARGET} SHARED
         patches/preselected_map.cpp
         patches/skirmish_player_color.cpp
         patches/skirmish_custom_ai.cpp
+        patches/ai_debug_log.cpp
 
         patches/opengl/visual_value.cpp
 

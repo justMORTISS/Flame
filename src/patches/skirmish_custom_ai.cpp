@@ -14,6 +14,7 @@
 #include <dk2_globals.h>
 #include <patches/logging.h>
 #include <patches/skirmish_custom_ai.h>
+#include <patches/ai_debug_log.h>
 #include <tools/flame_config.h>
 
 #include <cstring>
@@ -170,6 +171,7 @@ int dk2::CPlayer::setAiLevel(int aiType) {
     bool custom = aiType == (int) patch::skirmish_custom_ai::GAME_ID;
     cp->setAiLevel(custom ? (int) BASE_AI_TYPE : aiType);
     ensureBuildArea(cp);
+    patch::ai_debug_log::onAiLevelSet(cp, aiType);
     if (custom) {
         applyCustomValues(cp);
         patch::log::dbg("(custom ai) Arcymistrz applied");

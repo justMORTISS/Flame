@@ -4,6 +4,7 @@
 #include "dk2/MyComputerPlayer.h"
 
 #include <patches/logging.h>
+#include <patches/ai_debug_log.h>
 
 #include "MyComputerPlayer_drop_condition.h"
 #include "computer_player_flags.h"
@@ -253,6 +254,7 @@ char dk2::MyComputerPlayer::tickRespondToAttack(char a2_tendancySpeed) {
 }
 
 int dk2::MyComputerPlayer::tick() {
+    patch::ai_debug_log::onTick(this);
     if (this->cplayer->status == 1 || this->cplayer->status == 3) return 0;
     uint8_t tendancySpeedLeft = this->tendancySpeed;
     this->taskTimeCounter++;
