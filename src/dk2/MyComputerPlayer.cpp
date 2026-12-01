@@ -256,6 +256,7 @@ char dk2::MyComputerPlayer::tickRespondToAttack(char a2_tendancySpeed) {
 
 int dk2::MyComputerPlayer::tick() {
     patch::ai_debug_log::onTick(this);
+    patch::ai_fixes::onTick(this);
     if (this->cplayer->status == 1 || this->cplayer->status == 3) return 0;
     uint8_t tendancySpeedLeft = this->tendancySpeed;
     this->taskTimeCounter++;
