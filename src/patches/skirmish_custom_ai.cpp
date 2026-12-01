@@ -49,7 +49,7 @@ namespace {
     // for the custom type, so the string id found there is answered with the custom name.
     uint32_t customNameStrId() {
         // 8-byte entries, string id first
-        return *(uint32_t *) ((uint8_t *) &dk2::g_Obj66F168_arr[0] + MENU_ID * 8);
+        return *(uint32_t *) ((uint8_t *) &dk2::g_Obj66F168_arr[0] + patch::skirmish_custom_ai::MENU_ID * 8);
     }
 
     template<typename T>
