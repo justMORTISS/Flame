@@ -56,6 +56,7 @@
 004B75C0 int MyCreatureCollection::fun_4B75C0()
 
 # CPlayer
+004BB850 int CPlayer::setAiLevel(int)
 004BC710 int CPlayer::dropThingFromHand(Vec3i *, uint16_t *)
 004C0EE0 int CPlayer::act4_dropThingFromHand()
 004C3200 int CPlayer::creatureDidWorkshopWork(int, CCreature *)
@@ -96,6 +97,9 @@
 005391F0 void __cdecl changeGui(int, int, CFrontEndComponent *)
 00543840 int __cdecl __onMapSelected(CButton *, int, CFrontEndComponent *)
 00545FC0 uint8_t __cdecl Button_addAiPlayer(int, int, CFrontEndComponent *)
+005475A0 int __cdecl Button_changeAiType_leftClick(int, int, CFrontEndComponent *)
+00547720 int __cdecl Button_changeAiType_rightClick(int, int, CFrontEndComponent *)
+00553A60 uint8_t *__cdecl MyMbStringList_idx1091_getMbString(uint32_t)
 005540B0 int *__cdecl loadArtToSurfaceEx(int *, MyDdSurfaceEx *, MyDir_CFileManager *, const char *, uint16_t)
 #00556650 LRESULT d_CWindowTest_proc(HWND, uint32_t, WPARAM, LPARAM)
 00557820 BOOL __cdecl ge_isDeviceSuitableForGame(int)

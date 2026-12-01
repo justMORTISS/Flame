@@ -14,6 +14,7 @@
 #include "dk2_globals.h"
 #include "patches/logging.h"
 #include "patches/skirmish_player_color.h"
+#include "patches/skirmish_custom_ai.h"
 #include "weanetr_dll/MLDPlay.h"
 
 
@@ -707,7 +708,7 @@ int __cdecl dk2::CButton_handleLeftClick_changeMenu(uint32_t idx, int command, C
             do {
                 char v58_playerType = g_MyPlayerConfig_instance_arr[v56_playerIdx].flags & 7;
                 if (v58_playerType == 1) {  // ai player
-                    MyResources_instance.gameCfg.aiType[(unsigned __int8) v56_playerIdx] = *(DWORD *) g_MyPlayerConfig_instance_arr[v56_playerIdx].name_or_aiId;
+                    MyResources_instance.gameCfg.aiType[(unsigned __int8) v56_playerIdx] = patch::skirmish_custom_ai::toGameAiType(*(DWORD *) g_MyPlayerConfig_instance_arr[v56_playerIdx].name_or_aiId);
                 } else if (v58_playerType == 2 || v58_playerType == 3) {  // human player
                     MyResources_instance.gameCfg.aiType[(unsigned __int8) v56_playerIdx] = 255;
                 } else {  // no player
