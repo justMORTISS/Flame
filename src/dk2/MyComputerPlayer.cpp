@@ -5,6 +5,7 @@
 
 #include <patches/logging.h>
 #include <patches/ai_debug_log.h>
+#include <patches/ai_fixes.h>
 
 #include "MyComputerPlayer_drop_condition.h"
 #include "computer_player_flags.h"
@@ -394,7 +395,7 @@ int dk2::MyComputerPlayer::tick() {
                     this->fun_4FC690();
                 if (getTask(this) == 0 && (this->flagsFFFF & 2) != 0) {
                     CPlayer *v28 = this->cplayer;
-                    if (v28->money < (unsigned int)this->tendancyMoney && !v28->taskStack->numberInTaskList[2]) {
+                    if (v28->money < patch::ai_fixes::mineGoldUntil(this) && !v28->taskStack->numberInTaskList[2]) {
                         this->fun_4FD590();
                     }
                 }
@@ -412,7 +413,7 @@ int dk2::MyComputerPlayer::tick() {
                 --tendancySpeedLeft;
                 if ((this->flagsFFFF & 2) != 0) {
                     CPlayer *v29 = this->cplayer;
-                    if (v29->money < (unsigned int) this->tendancyMoney && !v29->taskStack->numberInTaskList[2]) {
+                    if (v29->money < patch::ai_fixes::mineGoldUntil(this) && !v29->taskStack->numberInTaskList[2]) {
                         this->fun_4FD590();
                     }
                 }

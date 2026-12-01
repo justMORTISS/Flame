@@ -5,6 +5,7 @@
 #include <dk2/CWorld.h>
 #include <dk2_globals.h>
 #include <patches/ai_debug_log.h>
+#include <patches/ai_fixes.h>
 #include <tools/flame_config.h>
 
 #include <cstdio>
@@ -80,9 +81,9 @@ void patch::ai_debug_log::onTick(dk2::MyComputerPlayer *cp) {
         uint8_t *g = &at<uint8_t>(cp, 0x2E + i * 8);
         fprintf(f, "(%u,%u,%d)", *(uint16_t *) g, *(uint16_t *) (g + 2), *(int32_t *) (g + 4));
     }
-    fprintf(f, " digTasks=%d mineUntil=%u maxImps=%u tilesPerImp=%u sup=%u wait=%u status=%d\n",
+    fprintf(f, " digTasks=%d mineUntil=%u effMine=%u maxImps=%u tilesPerImp=%u sup=%u wait=%u status=%d\n",
             pl->taskStack ? (int) pl->taskStack->numberInTaskList[2] : -1,
-            at<uint16_t>(cp, 0x4AF), at<uint8_t>(cp, 0x4C1), at<uint8_t>(cp, 0x4C2),
+            at<uint16_t>(cp, 0x4AF), patch::ai_fixes::mineGoldUntil(cp), at<uint8_t>(cp, 0x4C1), at<uint8_t>(cp, 0x4C2),
             at<uint16_t>(cp, 0x4DA), at<uint8_t>(cp, 0x4EE),
             at<int32_t>(cplayer, 0x19A));
     fflush(f);
