@@ -10,6 +10,7 @@
 
 #include <cstdio>
 #include <cstdint>
+#include <cstdarg>
 
 flame_config::define_flame_option<bool> o_ai_debug_log(
         "flame:ai-debug-log", flame_config::OG_Config,
@@ -54,6 +55,20 @@ void patch::ai_debug_log::onAiLevelSet(dk2::MyComputerPlayer *cp, int aiType) {
     fprintf(f, "[t=%u] AI init player=%d aiType=%d\n", tick, playerId(cp), aiType);
     hexdump(f, "cp", (uint8_t *) cp, 0x000, 0xA0);
     hexdump(f, "cp", (uint8_t *) cp, 0x4AF, 0x4F9 - 0x4AF);
+    fflush(f);
+}
+
+void patch::ai_debug_log::event(const char *fmt, ...) {
+    if (!*o_ai_debug_log) return;
+    FILE *f = logFile();
+    if (!f) return;
+    uint32_t tick = dk2::g_CWorld_ptr ? dk2::g_CWorld_ptr->getGameTick() : 0;
+    fprintf(f, "[t=%u] EVENT ", tick);
+    va_list args;
+    va_start(args, fmt);
+    vfprintf(f, fmt, args);
+    va_end(args);
+    fprintf(f, "\n");
     fflush(f);
 }
 

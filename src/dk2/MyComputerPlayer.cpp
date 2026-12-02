@@ -392,12 +392,17 @@ int dk2::MyComputerPlayer::tick() {
         switch (getTask(this)) {
             case 0:
                 --tendancySpeedLeft;
-                if (!this->fun_4FAEF0() && (this->flagsFFFF & 1) != 0)
+                if (!this->fun_4FAEF0() && (this->flagsFFFF & 1) != 0) {
+                    patch::ai_fixes::beginGoldSearch(this);
                     this->fun_4FC690();
+                    patch::ai_fixes::endGoldSearch(this);
+                }
                 if (getTask(this) == 0 && (this->flagsFFFF & 2) != 0) {
                     CPlayer *v28 = this->cplayer;
                     if (v28->money < patch::ai_fixes::mineGoldUntil(this) && !v28->taskStack->numberInTaskList[2]) {
+                        patch::ai_fixes::beginGoldSearch(this);
                         this->fun_4FD590();
+                        patch::ai_fixes::endGoldSearch(this);
                     }
                 }
                 break;
@@ -415,7 +420,9 @@ int dk2::MyComputerPlayer::tick() {
                 if ((this->flagsFFFF & 2) != 0) {
                     CPlayer *v29 = this->cplayer;
                     if (v29->money < patch::ai_fixes::mineGoldUntil(this) && !v29->taskStack->numberInTaskList[2]) {
+                        patch::ai_fixes::beginGoldSearch(this);
                         this->fun_4FD590();
+                        patch::ai_fixes::endGoldSearch(this);
                     }
                 }
                 if (getTask(this) == 4) {

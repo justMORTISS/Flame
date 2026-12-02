@@ -17,6 +17,13 @@ namespace patch::ai_fixes {
     // (e.g. unreachable tiles) while the dungeon doesn't grow, and triggers the AI's own
     // "untag all gold" routine so it can tag new gold.
     void onTick(dk2::MyComputerPlayer *cp);
+
+    // Wrap the AI calls that pick gold deposits (vanilla picks the 4 gold areas nearest to ANY
+    // owned room, so a claimed Portal in the map centre drags imps into enemy/hero land).
+    // begin: hides claimed Portals from the player's room list; end: restores the list and drops
+    // deposits that already failed (see onTick).
+    void beginGoldSearch(dk2::MyComputerPlayer *cp);
+    void endGoldSearch(dk2::MyComputerPlayer *cp);
 }
 
 #endif //AI_FIXES_H
