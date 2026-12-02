@@ -393,9 +393,9 @@ int dk2::MyComputerPlayer::tick() {
             case 0:
                 --tendancySpeedLeft;
                 if (!this->fun_4FAEF0() && (this->flagsFFFF & 1) != 0) {
-                    patch::ai_fixes::beginGoldSearch(this);
+                    patch::ai_fixes::beginRoomPlanning(this);
                     this->fun_4FC690();
-                    patch::ai_fixes::endGoldSearch(this);
+                    patch::ai_fixes::endRoomPlanning(this);
                 }
                 if (getTask(this) == 0 && (this->flagsFFFF & 2) != 0) {
                     CPlayer *v28 = this->cplayer;

@@ -1,5 +1,6 @@
 #include <dk2/MyComputerPlayer.h>
 #include <dk2/entities/CPlayer.h>
+#include <dk2/utils/Pos2us.h>
 #include <dk2/entities/player/MyTaskStack.h>
 #include <patches/logging.h>
 #include <dk2/CWorld.h>
@@ -30,6 +31,15 @@ flame_config::define_flame_option<bool> o_ai_smaller_room_when_poor(
         "Skirmish/multiplayer AI that can't afford its next room for ~2 minutes builds a smaller one\n"
         "(at least 3x3) instead of waiting forever, e.g. for a 25-tile Temple (75000 gold).\n",
         true
+);
+
+flame_config::define_flame_option<int> o_ai_far_portal_min_fighters(
+        "flame:ai-far-portal-min-fighters", flame_config::OG_Config,
+        "Skirmish/multiplayer AI captures neutral Portals/rooms further than 20 tiles from its\n"
+        "Dungeon Heart only with at least this many creatures (not counting imps).\n"
+        "Vanilla digs to the nearest neutral Portal at any time, e.g. into the hero-guarded centre.\n"
+        "0 = vanilla behaviour.\n",
+        15
 );
 
 flame_config::define_flame_option<bool> o_ai_untag_stuck_gold(
@@ -102,6 +112,10 @@ namespace {
         uint16_t hiddenNext[16];
         bool hiddenHead = false;
         uint16_t origHead = 0;
+        // build area clamp while weak
+        bool areaClamped = false;
+        int32_t origArea[4];
+        bool lastWeak = false;
     };
     AiState g_ai[16];
 
@@ -310,4 +324,59 @@ void patch::ai_fixes::onTick(dk2::MyComputerPlayer *cp) {
     uint32_t tick = gameTick();
     tickStuckGold(cp, pl, st, tick);
     tickRoomTooExpensive(cp, pl, st, tick);
+}
+
+int patch::ai_fixes::fighters(dk2::MyComputerPlayer *cp) {
+    dk2::CPlayer *pl = cplayerOf(cp);
+    if (pl == nullptr) return 0;
+    int all = pl->totalNumberOfOwnedThings[0];
+    int imps = pl->GetNumberOfCreaturesOfType(1u);
+    return all > imps ? all - imps : 0;
+}
+
+namespace {
+    constexpr int NEAR_HEART_TILES = 20;
+}
+
+void patch::ai_fixes::beginRoomPlanning(dk2::MyComputerPlayer *cp) {
+    beginGoldSearch(cp);
+    dk2::CPlayer *pl = cplayerOf(cp);
+    if (pl == nullptr) return;
+    AiState &st = stateOf(cp, pl);
+    st.areaClamped = false;
+    int minFighters = *o_ai_far_portal_min_fighters;
+    if (minFighters <= 0) return;
+    int f = fighters(cp);
+    bool weak = f < minFighters;
+    if (weak != st.lastWeak) {
+        st.lastWeak = weak;
+        patch::ai_debug_log::event(weak ? "p%d weak (%d fighters): only near neutral portals/rooms"
+                                        : "p%d strong (%d fighters): may capture far neutral portals/rooms",
+                                   pidOf(pl), f);
+    }
+    if (!weak) return;
+    dk2::Pos2us *heart = pl->getDungeonHeartPosition();
+    if (heart == nullptr) return;
+    // build area AABB: +0x12 minX, +0x16 minY, +0x1A maxX, +0x1E maxY (only used here for neutral rooms)
+    int32_t *area = &at<int32_t>(cp, 0x12);
+    for (int i = 0; i < 4; ++i) st.origArea[i] = area[i];
+    int hx = heart->x, hy = heart->y;
+    if (hx - NEAR_HEART_TILES > area[0]) area[0] = hx - NEAR_HEART_TILES;
+    if (hy - NEAR_HEART_TILES > area[1]) area[1] = hy - NEAR_HEART_TILES;
+    if (hx + NEAR_HEART_TILES < area[2]) area[2] = hx + NEAR_HEART_TILES;
+    if (hy + NEAR_HEART_TILES < area[3]) area[3] = hy + NEAR_HEART_TILES;
+    st.areaClamped = true;
+}
+
+void patch::ai_fixes::endRoomPlanning(dk2::MyComputerPlayer *cp) {
+    dk2::CPlayer *pl = cplayerOf(cp);
+    if (pl != nullptr) {
+        AiState &st = stateOf(cp, pl);
+        if (st.areaClamped) {
+            int32_t *area = &at<int32_t>(cp, 0x12);
+            for (int i = 0; i < 4; ++i) area[i] = st.origArea[i];
+            st.areaClamped = false;
+        }
+    }
+    endGoldSearch(cp);
 }

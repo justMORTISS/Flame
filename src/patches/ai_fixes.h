@@ -24,6 +24,15 @@ namespace patch::ai_fixes {
     // deposits that already failed (see onTick).
     void beginGoldSearch(dk2::MyComputerPlayer *cp);
     void endGoldSearch(dk2::MyComputerPlayer *cp);
+
+    // Wrap the AI's room planning call (it also picks neutral Portals/rooms to capture).
+    // A weak AI (few fighters) only captures neutral rooms near its Dungeon Heart, so it doesn't
+    // dig into a hero-guarded map centre too early. Includes begin/endGoldSearch.
+    void beginRoomPlanning(dk2::MyComputerPlayer *cp);
+    void endRoomPlanning(dk2::MyComputerPlayer *cp);
+
+    // number of creatures that are not imps
+    int fighters(dk2::MyComputerPlayer *cp);
 }
 
 #endif //AI_FIXES_H
