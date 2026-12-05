@@ -33,6 +33,11 @@ namespace patch::ai_fixes {
 
     // number of creatures that are not imps
     int fighters(dk2::MyComputerPlayer *cp);
+
+    // gold kept for paydays (flame:ai-wage-reserve x fighters), 0 = off
+    uint32_t wageReserve(dk2::MyComputerPlayer *cp);
+    // less gold than the reserve: skip room/portal planning, just mine
+    bool goldEmergency(dk2::MyComputerPlayer *cp);
 }
 
 #endif //AI_FIXES_H

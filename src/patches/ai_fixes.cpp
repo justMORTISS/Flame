@@ -42,6 +42,15 @@ flame_config::define_flame_option<int> o_ai_far_portal_min_fighters(
         15
 );
 
+flame_config::define_flame_option<int> o_ai_wage_reserve(
+        "flame:ai-wage-reserve", flame_config::OG_Config,
+        "Skirmish/multiplayer AI keeps this much gold per creature (not counting imps) for paydays:\n"
+        "it doesn't spend it on rooms, mines until it has it, and when it has less it stops planning\n"
+        "rooms/portals and only mines (vanilla spends to 0 and lets creatures leave unpaid).\n"
+        "0 = vanilla behaviour.\n",
+        150
+);
+
 flame_config::define_flame_option<bool> o_ai_untag_stuck_gold(
         "flame:ai-untag-stuck-gold", flame_config::OG_Config,
         "Skirmish/multiplayer AI drops gold dig tasks nobody works on (e.g. unreachable tiles)\n"
@@ -67,16 +76,31 @@ namespace {
     }
 }
 
+uint32_t patch::ai_fixes::wageReserve(dk2::MyComputerPlayer *cp) {
+    int perCreature = *o_ai_wage_reserve;
+    if (perCreature <= 0) return 0;
+    return (uint32_t) fighters(cp) * (uint32_t) perCreature;
+}
+
+bool patch::ai_fixes::goldEmergency(dk2::MyComputerPlayer *cp) {
+    uint32_t reserve = wageReserve(cp);
+    if (reserve == 0) return false;
+    dk2::CPlayer *pl = at<dk2::CPlayer *>(cp, 0xE);
+    if (pl == nullptr) return false;
+    return at<uint32_t>(pl, 0x7E) < reserve;
+}
+
 uint32_t patch::ai_fixes::mineGoldUntil(dk2::MyComputerPlayer *cp) {
     uint32_t threshold = at<uint16_t>(cp, 0x4AF);  // tendancyMoney
-    if (!*o_ai_mine_for_next_room) return threshold;
+    uint32_t reserve = wageReserve(cp);
+    if (!*o_ai_mine_for_next_room) return threshold + reserve;
     uint32_t tiles = at<uint8_t>(cp, 0x4BF);  // defaultRoomSize (tiles)
     if (tiles == 0) tiles = 9;
     uint32_t cur = roomCost(at<uint8_t>(cp, 0x98), tiles);   // currentRoomToBuild
     uint32_t next = roomCost(at<uint8_t>(cp, 0x99), tiles);  // nextRoomToBuild
     if (cur > threshold) threshold = cur;
     if (next > threshold) threshold = next;
-    return threshold;
+    return threshold + reserve;
 }
 
 namespace {
@@ -116,6 +140,8 @@ namespace {
         bool areaClamped = false;
         int32_t origArea[4];
         bool lastWeak = false;
+        uint32_t moneyHidden = 0;
+        bool lastEmergency = false;
     };
     AiState g_ai[16];
 
@@ -300,6 +326,8 @@ namespace {
         }
         uint32_t perTile = roomCost(room, 1);
         uint32_t money = at<uint32_t>(pl, 0x7E);
+        uint32_t reserve = patch::ai_fixes::wageReserve(cp);
+        money = money > reserve ? money - reserve : 0;
         if (perTile == 0 || money >= perTile * size || tick < st.poorSinceTick) {
             st.poorSinceTick = tick;
             return;
@@ -324,6 +352,13 @@ void patch::ai_fixes::onTick(dk2::MyComputerPlayer *cp) {
     uint32_t tick = gameTick();
     tickStuckGold(cp, pl, st, tick);
     tickRoomTooExpensive(cp, pl, st, tick);
+    bool emergency = goldEmergency(cp);
+    if (emergency != st.lastEmergency) {
+        st.lastEmergency = emergency;
+        patch::ai_debug_log::event(emergency ? "p%d low gold (%u < reserve %u): mining only"
+                                             : "p%d gold ok again (%u >= reserve %u)",
+                                   pidOf(pl), at<uint32_t>(pl, 0x7E), wageReserve(cp));
+    }
 }
 
 int patch::ai_fixes::fighters(dk2::MyComputerPlayer *cp) {
@@ -344,6 +379,13 @@ void patch::ai_fixes::beginRoomPlanning(dk2::MyComputerPlayer *cp) {
     if (pl == nullptr) return;
     AiState &st = stateOf(cp, pl);
     st.areaClamped = false;
+    // the wage reserve is not for rooms: hide it from the "can I afford this room" check
+    {
+        uint32_t &money = at<uint32_t>(pl, 0x7E);
+        uint32_t reserve = wageReserve(cp);
+        st.moneyHidden = reserve < money ? reserve : money;
+        money -= st.moneyHidden;
+    }
     int minFighters = *o_ai_far_portal_min_fighters;
     if (minFighters <= 0) return;
     int f = fighters(cp);
@@ -372,6 +414,8 @@ void patch::ai_fixes::endRoomPlanning(dk2::MyComputerPlayer *cp) {
     dk2::CPlayer *pl = cplayerOf(cp);
     if (pl != nullptr) {
         AiState &st = stateOf(cp, pl);
+        at<uint32_t>(pl, 0x7E) += st.moneyHidden;  // add back (relative, in case money changed meanwhile)
+        st.moneyHidden = 0;
         if (st.areaClamped) {
             int32_t *area = &at<int32_t>(cp, 0x12);
             for (int i = 0; i < 4; ++i) area[i] = st.origArea[i];
