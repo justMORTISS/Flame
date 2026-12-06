@@ -36,7 +36,8 @@ flame_config::define_flame_option<bool> o_ai_smaller_room_when_poor(
 flame_config::define_flame_option<int> o_ai_far_portal_min_fighters(
         "flame:ai-far-portal-min-fighters", flame_config::OG_Config,
         "Skirmish/multiplayer AI captures neutral Portals/rooms further than 20 tiles from its\n"
-        "Dungeon Heart only with at least this many creatures (not counting imps).\n"
+        "Dungeon Heart only with at least this many creatures (not counting imps). Until then it\n"
+        "also mines only gold within 20 (else 30) tiles of its heart, unless it runs out of gold.\n"
         "Vanilla digs to the nearest neutral Portal at any time, e.g. into the hero-guarded centre.\n"
         "0 = vanilla behaviour.\n",
         15
@@ -193,19 +194,61 @@ namespace {
         slot->untilTick = tick + BLACKLIST_TICKS;
     }
 
-    // drop gold areas that already failed, keep the rest in order
+    constexpr int NEAR_HEART_TILES = 20;
+    constexpr int MID_HEART_TILES = 30;
+
+    int heartDist2(dk2::CPlayer *pl, uint16_t x, uint16_t y) {
+        dk2::Pos2us *heart = pl->getDungeonHeartPosition();
+        if (heart == nullptr) return 0;
+        int dx = (int) x - heart->x, dy = (int) y - heart->y;
+        return dx * dx + dy * dy;
+    }
+
+    bool isWeak(dk2::MyComputerPlayer *cp) {
+        int minFighters = *o_ai_far_portal_min_fighters;
+        if (minFighters <= 0) return false;
+        return patch::ai_fixes::fighters(cp) < minFighters;
+    }
+
+    // drop gold areas that already failed; a weak AI also keeps only gold near its heart
+    // (20 tiles, else 30 tiles, else nothing - unless it's out of gold, then anything)
     void filterGold(dk2::MyComputerPlayer *cp, AiState &st) {
         uint32_t tick = gameTick();
         GoldSlot *g = goldSlots(cp);
         GoldSlot kept[4] = {};
         int n = 0;
-        int dropped = 0;
+        bool changed = false;
         for (int i = 0; i < 4; ++i) {
             if (g[i].amount == 0) continue;
-            if (isBad(st, g[i].x, g[i].y, tick)) { dropped++; continue; }
+            if (*o_ai_untag_stuck_gold && isBad(st, g[i].x, g[i].y, tick)) { changed = true; continue; }
             kept[n++] = g[i];
         }
-        if (dropped == 0) return;
+        dk2::CPlayer *pl = at<dk2::CPlayer *>(cp, 0xE);
+        if (pl != nullptr && n > 0 && isWeak(cp)) {
+            const int radii[2] = {NEAR_HEART_TILES, MID_HEART_TILES};
+            bool done = false;
+            for (int r: radii) {
+                GoldSlot near[4] = {};
+                int m = 0;
+                for (int i = 0; i < n; ++i) {
+                    if (heartDist2(pl, kept[i].x, kept[i].y) <= r * r) near[m++] = kept[i];
+                }
+                if (m > 0) {
+                    if (m != n) changed = true;
+                    for (int i = 0; i < 4; ++i) kept[i] = near[i];
+                    n = m;
+                    done = true;
+                    break;
+                }
+            }
+            if (!done && !patch::ai_fixes::goldEmergency(cp)) {
+                // only far gold left and money is fine: wait for an army instead of digging into enemies
+                for (auto &k: kept) k = GoldSlot{};
+                n = 0;
+                changed = true;
+            }
+        }
+        if (!changed) return;
         for (int i = 0; i < 4; ++i) g[i] = kept[i];
         if (at<uint8_t>(cp, 0x9A) >= 4 || g[at<uint8_t>(cp, 0x9A)].amount == 0) at<uint8_t>(cp, 0x9A) = 0;
     }
@@ -217,7 +260,7 @@ void patch::ai_fixes::beginGoldSearch(dk2::MyComputerPlayer *cp) {
     AiState &st = stateOf(cp, pl);
     st.hiddenCount = 0;
     st.hiddenHead = false;
-    if (*o_ai_untag_stuck_gold) filterGold(cp, st);
+    filterGold(cp, st);
     // remember the gold area the AI is about to send imps to (if it decides to mine)
     {
         GoldSlot *g = goldSlots(cp);
@@ -278,7 +321,7 @@ void patch::ai_fixes::endGoldSearch(dk2::MyComputerPlayer *cp) {
     st.hiddenCount = 0;
     if (st.hiddenHead) at<uint16_t>(pl, 0x36) = st.origHead;
     st.hiddenHead = false;
-    if (*o_ai_untag_stuck_gold) filterGold(cp, st);
+    filterGold(cp, st);
 }
 
 namespace {
@@ -367,10 +410,6 @@ int patch::ai_fixes::fighters(dk2::MyComputerPlayer *cp) {
     int all = pl->totalNumberOfOwnedThings[0];
     int imps = pl->GetNumberOfCreaturesOfType(1u);
     return all > imps ? all - imps : 0;
-}
-
-namespace {
-    constexpr int NEAR_HEART_TILES = 20;
 }
 
 void patch::ai_fixes::beginRoomPlanning(dk2::MyComputerPlayer *cp) {
