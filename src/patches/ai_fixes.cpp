@@ -228,14 +228,14 @@ namespace {
             const int radii[2] = {NEAR_HEART_TILES, MID_HEART_TILES};
             bool done = false;
             for (int r: radii) {
-                GoldSlot near[4] = {};
+                GoldSlot inRange[4] = {};
                 int m = 0;
                 for (int i = 0; i < n; ++i) {
-                    if (heartDist2(pl, kept[i].x, kept[i].y) <= r * r) near[m++] = kept[i];
+                    if (heartDist2(pl, kept[i].x, kept[i].y) <= r * r) inRange[m++] = kept[i];
                 }
                 if (m > 0) {
                     if (m != n) changed = true;
-                    for (int i = 0; i < 4; ++i) kept[i] = near[i];
+                    for (int i = 0; i < 4; ++i) kept[i] = inRange[i];
                     n = m;
                     done = true;
                     break;
