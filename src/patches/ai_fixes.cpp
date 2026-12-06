@@ -37,7 +37,7 @@ flame_config::define_flame_option<int> o_ai_far_portal_min_fighters(
         "flame:ai-far-portal-min-fighters", flame_config::OG_Config,
         "Skirmish/multiplayer AI captures neutral Portals/rooms further than 20 tiles from its\n"
         "Dungeon Heart only with at least this many creatures (not counting imps). Until then it\n"
-        "also mines only gold within 20 (else 30) tiles of its heart, unless it runs out of gold.\n"
+        "also mines only gold within 20 (else 30) tiles of its heart, unless it is low on gold.\n"
         "Vanilla digs to the nearest neutral Portal at any time, e.g. into the hero-guarded centre.\n"
         "0 = vanilla behaviour.\n",
         15
@@ -211,7 +211,7 @@ namespace {
     }
 
     // drop gold areas that already failed; a weak AI also keeps only gold near its heart
-    // (20 tiles, else 30 tiles, else nothing - unless it's out of gold, then anything)
+    // (20 tiles, else 30 tiles, else nothing - unless it has less than two wage reserves, then anything)
     void filterGold(dk2::MyComputerPlayer *cp, AiState &st) {
         uint32_t tick = gameTick();
         GoldSlot *g = goldSlots(cp);
@@ -241,7 +241,9 @@ namespace {
                     break;
                 }
             }
-            if (!done && !patch::ai_fixes::goldEmergency(cp)) {
+            uint32_t money = at<uint32_t>(pl, 0x7E);
+            bool lowGold = money < 2 * patch::ai_fixes::wageReserve(cp);  // under two paydays: go for far gold
+            if (!done && !lowGold) {
                 // only far gold left and money is fine: wait for an army instead of digging into enemies
                 for (auto &k: kept) k = GoldSlot{};
                 n = 0;
