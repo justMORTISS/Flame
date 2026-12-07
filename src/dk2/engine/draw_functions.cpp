@@ -218,7 +218,8 @@ void dk2::group_SceneObject2E_by_AtlasMeshGroup_andDraw() {
             if (meshGroup->zeroOrM1 != sceneObj->zeroOrM1) continue;
             if(!sub2_sameFlags(sceneObj, meshGroup)) continue;
             if(!sub3_sameStageTexs(sceneObj, curAtlases, meshGroup)) {
-                throw std::exception("should not happen");
+                // upstream throws "should not happen" here, which crashed the game mid-mission
+                // (seen twice, e.g. after alt-tab). Treat it as a different group instead.
                 continue;
             }
             break;
