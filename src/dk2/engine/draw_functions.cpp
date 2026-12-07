@@ -208,9 +208,17 @@ void dk2::group_SceneObject2E_by_AtlasMeshGroup_andDraw() {
     RenderStageTex *curAtlases[4];
     for (int objIdx = 0; objIdx < SceneObject2E_count; ++objIdx) {
         SceneObject2E *sceneObj = &SceneObject2EList_instance.arr[objIdx];
-        for (int stage = 0; stage < sceneObj->surfhCount; ++stage) {
+        bool missingTex = sceneObj->surfhCount <= 0;
+        for (int stage = 0; stage < sceneObj->surfhCount && !missingTex; ++stage) {
+            // a texture can be missing for a frame (e.g. surfaces lost on minimize): skip the object
+            if (sceneObj->surfh_x4[stage] == nullptr || sceneObj->surfh_x4[stage]->curReduction == nullptr ||
+                sceneObj->surfh_x4[stage]->curReduction->holder_parent == nullptr) {
+                missingTex = true;
+                break;
+            }
             curAtlases[stage] = sceneObj->surfh_x4[stage]->curReduction->holder_parent;
         }
+        if (missingTex) continue;
         // search for MeshGroup with same renderFlags and atlases
         AtlasMeshGroup *meshGroup = curAtlases[0]->meshGroup_first;
         for (; meshGroup; meshGroup = meshGroup->byAtlas_next) {
