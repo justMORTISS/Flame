@@ -52,6 +52,14 @@ flame_config::define_flame_option<int> o_ai_wage_reserve(
         150
 );
 
+flame_config::define_flame_option<bool> o_ai_enlarge_when_idle(
+        "flame:ai-enlarge-when-idle", flame_config::OG_Config,
+        "Skirmish/multiplayer AI that has built every room it wants and has spare gold enlarges rooms\n"
+        "(first the ones it had to build smaller, then Lair, Hatchery, Training, Library, Workshop)\n"
+        "instead of sitting on its gold (vanilla then only retries capturing portals).\n",
+        true
+);
+
 flame_config::define_flame_option<bool> o_ai_untag_stuck_gold(
         "flame:ai-untag-stuck-gold", flame_config::OG_Config,
         "Skirmish/multiplayer AI drops gold dig tasks nobody works on (e.g. unreachable tiles)\n"
@@ -143,6 +151,10 @@ namespace {
         bool lastWeak = false;
         uint32_t moneyHidden = 0;
         bool lastEmergency = false;
+        // rooms built smaller than the preset size (bit per room type) and enlargements done
+        uint32_t shrunkTypes = 0;
+        uint8_t enlarged[32] = {};
+        int idlePlans = 0;  // planning calls in a row that picked no room to buy
     };
     AiState g_ai[16];
 
@@ -384,6 +396,7 @@ namespace {
                                        pidOf(pl), room, perTile, size, money, can);
             size = (uint8_t) can;
             st.shrunkRoom = room;
+            st.shrunkTypes |= 1u << (room & 0x1F);
         }
         st.poorSinceTick = tick;
     }
@@ -451,6 +464,73 @@ void patch::ai_fixes::beginRoomPlanning(dk2::MyComputerPlayer *cp) {
     st.areaClamped = true;
 }
 
+namespace {
+    bool isBuyableRoom(uint8_t room) {
+        return room != 0 && room != ROOM_PORTAL && room != ROOM_HEART && room != 0x19 && room != 0x65;
+    }
+
+    // The planning call may have switched to another room while defaultRoomSize was still shrunk for
+    // the previous one: the "can I afford it" check then used the small size, but the build (next
+    // ticks) would use the restored full size and buy tiles until the money runs out, leaving holes.
+    // Size the newly chosen room right away.
+    void fixSizeForChosenRoom(dk2::MyComputerPlayer *cp, dk2::CPlayer *pl, AiState &st) {
+        if (!*o_ai_smaller_room_when_poor) return;
+        uint8_t room = at<uint8_t>(cp, 0x98) & 0x7F;
+        if (!isBuyableRoom(room)) return;
+        if (st.shrunkRoom == 0 || st.shrunkRoom == room) return;
+        uint8_t &size = at<uint8_t>(cp, 0x4BF);
+        size = st.origRoomSize;
+        st.shrunkRoom = 0;
+        uint32_t perTile = roomCost(room, 1);
+        if (perTile == 0) return;
+        uint32_t money = at<uint32_t>(pl, 0x7E);
+        uint32_t reserve = patch::ai_fixes::wageReserve(cp);
+        money = money > reserve ? money - reserve : 0;
+        uint32_t can = money / perTile;
+        if (can >= size) return;
+        if (can < MIN_ROOM_TILES) can = MIN_ROOM_TILES;  // can't afford even 3x3: vanilla will go mining
+        size = (uint8_t) can;
+        st.shrunkRoom = room;
+        st.shrunkTypes |= 1u << (room & 0x1F);
+        st.poorSinceTick = gameTick();
+        patch::ai_debug_log::event("p%d switched to room %d: sized %u tiles for its gold", pidOf(pl), room, can);
+    }
+
+    // Every wanted room exists (vanilla then just keeps retrying portals): queue an enlargement.
+    void queueEnlargement(dk2::MyComputerPlayer *cp, dk2::CPlayer *pl, AiState &st) {
+        if (!*o_ai_enlarge_when_idle) return;
+        uint32_t &flags = at<uint32_t>(cp, 0);
+        uint8_t cur = at<uint8_t>(cp, 0x98) & 0x7F;
+        // vanilla alternates "next room" and "portal"; with nothing left to build it's portal every time
+        if (isBuyableRoom(cur)) { st.idlePlans = 0; return; }
+        if (cur != ROOM_PORTAL) return;
+        if (++st.idlePlans < 4) return;
+        if ((flags & 0x10) != 0) return;  // a next room is already queued
+        uint32_t money = at<uint32_t>(pl, 0x7E);
+        uint32_t reserve = patch::ai_fixes::wageReserve(cp);
+        uint8_t size = st.origRoomSize ? st.origRoomSize : at<uint8_t>(cp, 0x4BF);
+        static const uint8_t general[] = {2, 4, 7, 6, 10};  // Lair, Hatchery, Training, Library, Workshop
+        uint8_t pick = 0;
+        for (uint8_t t = 1; t < 32 && !pick; ++t) {  // rooms that had to be built smaller first
+            if ((st.shrunkTypes & (1u << t)) == 0 || st.enlarged[t] >= 1) continue;
+            uint32_t perTile = roomCost(t, 1);
+            if (perTile && money >= perTile * size + reserve) pick = t;
+        }
+        for (uint8_t t: general) {
+            if (pick) break;
+            if (st.enlarged[t] >= 2) continue;
+            uint32_t perTile = roomCost(t, 1);
+            if (perTile && money >= perTile * size + reserve) pick = t;
+        }
+        if (!pick) return;
+        st.enlarged[pick]++;
+        st.idlePlans = 0;
+        at<uint8_t>(cp, 0x99) = pick | 0x80;  // vanilla "enlarge existing room of this type"
+        flags |= 0x10;
+        patch::ai_debug_log::event("p%d idle with %u gold: enlarging room %d", pidOf(pl), money, pick);
+    }
+}
+
 void patch::ai_fixes::endRoomPlanning(dk2::MyComputerPlayer *cp) {
     dk2::CPlayer *pl = cplayerOf(cp);
     if (pl != nullptr) {
@@ -462,6 +542,8 @@ void patch::ai_fixes::endRoomPlanning(dk2::MyComputerPlayer *cp) {
             for (int i = 0; i < 4; ++i) area[i] = st.origArea[i];
             st.areaClamped = false;
         }
+        fixSizeForChosenRoom(cp, pl, st);
+        queueEnlargement(cp, pl, st);
     }
     endGoldSearch(cp);
 }
